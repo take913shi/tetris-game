@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>テトリス</title>
+<style>
+ * { box-sizing: border-box; }
+ body {
+   background: #111;
+   color: white;
+   font-family: sans-serif;
+   text-align: center;
+   margin: 0;
+   padding: 10px;
+   transition: background 0.3s;
+ }
+ body.bonus { animation: bonusBg 0.5s infinite alternate; }
+ @keyframes bonusBg {
+   from { background: #1a0033; }
+   to   { background: #003322; }
+ }
+ h1 { margin: 4px 0; font-size: 22px; }
+ #desktopHelp { font-size: 12px; color: #aaa; margin: 2px 0; }
+ #info {
+   font-size: 16px;
+   margin: 4px 0;
+   display: flex;
+   justify-content: center;
+   gap: 16px;
+ }
+ #gameArea {
+   display: inline-flex;
+   gap: 12px;
+   align-items: flex-start;
+   justify-content: center;
+   margin-top: 6px;
+ }
+ canvas {
+   touch-action: none;
+   border: 3px solid #555;
+   display: block;
+ }
+ body.bonus canvas { border-color: gold; box-shadow: 0 0 20px gold; }
+ /* NEXTポップアップ */
+ #nextPanel {
+   background: #222;
+   border: 2px solid #555;
+   border-radius: 8px;
+   padding: 8px;
+   width: 90px;
+   text-align: center;
+   font-size: 13px;
+ }
+ #nextPanel canvas { border: none; margin: 4px auto; display: block; }
+ body.bonus #nextPanel { border-color: gold; }
+ /* ボーナスタイマー */
+ #bonusBar {
+   display: none;
+   margin: 4px auto;
+   width: 300px;
+   max-width: 90vw;
+   background: #333;
+   border-radius: 6px;
+   height: 16px;
+   overflow: hidden;
+   border: 1px solid gold;
+ }
+ #bonusFill {
+   height: 100%;
+   background: linear-gradient(90deg, gold, orange);
+   transition: width 0.1s;
+ }
+ #bonusLabel {
+   display: none;
+   color: gold;
+   font-size: 13px;
+   font-weight: bold;
+   margin: 2px 0;
+   animation: pulse 0.6s infinite alternate;
+ }
+ @keyframes pulse { from { opacity:1; } to { opacity:0.4; } }
+ /* クイズオーバーレイ */
+ #quizOverlay {
+   display: none;
+   position: fixed;
+   inset: 0;
+   background: rgba(0,0,0,0.85);
+   z-index: 100;
+   justify-content: center;
+   align-items: center;
+ }
+ #quizOverlay.show { display: flex; }
+ #quizBox {
+   background: #1a1a2e;
+   border: 3px solid #e94560;
+   border-radius: 16px;
+   padding: 28px 24px;
+   max-width: 340px;
+   width: 90vw;
+ }
+ #quizBox h2 { color: #e94560; margin-top: 0; font-size: 18px; }
+ #quizQuestion { font-size: 16px; margin-bottom: 16px; line-height: 1.5; }
+ .quizBtn {
+   display: block;
+   width: 100%;
+   margin: 8px 0;
+   padding: 10px;
+   font-size: 15px;
+   border-radius: 8px;
+   border: none;
+   background: #333;
+   color: white;
+   cursor: pointer;
+   transition: background 0.2s;
+ }
+ .quizBtn:hover { background: #555; }
+ .quizBtn.correct { background: #2a7a2a; }
+ .quizBtn.wrong   { background: #7a2a2a; }
+ #quizResult { font-size: 15px; margin-top: 12px; min-height: 20px; }
+ #quizClose {
+   margin-top: 14px;
+   padding: 10px 24px;
+   background: #e94560;
+   border: none;
+   border-radius: 8px;
+   color: white;
+   font-size: 15px;
+   cursor: pointer;
+   display: none;
+ }
+ /* スタート画面 */
+ #startOverlay {
+   display: flex;
+   position: fixed;
+   inset: 0;
+   background: #111;
+   z-index: 200;
+   justify-content: center;
+   align-items: center;
+ }
+ #startOverlay.hide { display: none; }
+ #startBox {
+   background: #1a1a2e;
+   border: 3px solid #4dd0e1;
+   border-radius: 16px;
+   padding: 32px 24px;
+   max-width: 340px;
+   width: 90vw;
+   text-align: center;
+ }
+ #startBox h2 { color: #4dd0e1; margin-top: 0; font-size: 22px; }
+ #startBox p { font-size: 13px; line-height: 1.6; color: #ccc; }
+ #startBtn {
+   margin-top: 16px;
+   padding: 12px 32px;
+   font-size: 17px;
+   font-weight: bold;
+   border: none;
+   border-radius: 10px;
+   background: #4dd0e1;
+   color: #111;
+   cursor: pointer;
+ }
+ #startBtn:active { background: #26c6da; }
+ #gameWrap { display: none; }
+ #gameWrap.show { display: block; }
+ /* レベルアップ演出 */
+ #levelUpText {
+   display: none;
+   position: fixed;
+   top: 40%;
+   left: 50%;
+   transform: translate(-50%, -50%);
+   font-size: 26px;
+   font-weight: bold;
+   color: #ffeb3b;
+   text-shadow: 0 0 10px #ffeb3b, 0 0 20px orange;
+   z-index: 150;
+   pointer-events: none;
+ }
+ @keyframes levelUpPop {
+   0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.6); }
+   15%  { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
+   30%  { transform: translate(-50%,-50%) scale(1); }
+   80%  { opacity: 1; }
+   100% { opacity: 0; }
+ }
+ /* 操作ボタン */
+ #controls {
+   display: flex;
+   justify-content: center;
+   gap: 10px;
+   margin-top: 12px;
+ }
+ #controls button {
+   width: 58px; height: 58px;
+   font-size: 22px;
+   border-radius: 10px;
+   border: none;
+   background: #444;
+   color: white;
+   touch-action: manipulation;
+ }
+ #controls button:active { background: #666; }
+ #dropBtn { background: #a33; }
+ @media (min-width: 700px) {
+   #controls { display: none; }
+ }
+ @media (max-width: 699px) {
+   #desktopHelp { display: none; }
+   #gameArea { flex-direction: column; align-items: center; }
+   #nextPanel { display: flex; align-items: center; gap: 8px; width: auto; }
+ }
+</style>
+</head>
+<body>
+<!-- スタート画面 -->
+<div id="startOverlay">
+<div id="startBox">
+<h2>🎮 テトリス</h2>
+<p>
+       ← → 移動 / ↑ 回転 / ↓ 落下 / Space ハードドロップ<br>
+       スマホはスワイプ・タップで操作できます
+</p>
+<p>500点ごとにボーナスタイム、2000点ごとにクイズ、1万点を超えると徐々にスピードアップ！</p>
+<button id="startBtn">ゲームスタート</button>
+</div>
+</div>
+<div id="gameWrap">
+<h1>🎮 テトリス</h1>
+<p id="desktopHelp">← → 移動 / ↑ 回転 / ↓ 落下 / Space ハードドロップ</p>
+<div id="info">
+<span>Score: <strong id="score">0</strong></span>
+<span>Lines: <strong id="lines">0</strong></span>
+<span>Level: <strong id="level">1</strong></span>
+</div>
+<div id="bonusLabel">⭐ BONUS TIME! ⭐</div>
+<div id="bonusBar"><div id="bonusFill" style="width:100%"></div></div>
+<div id="gameArea">
+<canvas id="game" width="300" height="600" style="background:black;"></canvas>
+<div id="nextPanel">
+<div>NEXT</div>
+<canvas id="nextCanvas" width="80" height="80" style="background:#111; border-radius:4px;"></canvas>
+</div>
+</div>
+<div id="controls">
+<button id="leftBtn">←</button>
+<button id="rotateBtn">↻</button>
+<button id="rightBtn">→</button>
+<button id="downBtn">↓</button>
+<button id="dropBtn">⤓</button>
+</div>
+</div>
+<div id="levelUpText">⚡ LEVEL UP! ⚡</div>
+<!-- クイズオーバーレイ -->
+<div id="quizOverlay">
+<div id="quizBox">
+<h2>🧠 クイズタイム！</h2>
+<div id="quizQuestion"></div>
+<div id="quizChoices"></div>
+<div id="quizResult"></div>
+<button id="quizClose" onclick="closeQuiz()">ゲームに戻る</button>
+</div>
+</div>
+<script>
+// ===== 定数 =====
+const canvas     = document.getElementById("game");
+const ctx        = canvas.getContext("2d");
+const nextCanvas = document.getElementById("nextCanvas");
+const nctx       = nextCanvas.getContext("2d");
+const scoreText  = document.getElementById("score");
+const linesText  = document.getElementById("lines");
+const bonusBar   = document.getElementById("bonusBar");
+const bonusFill  = document.getElementById("bonusFill");
+const bonusLabel = document.getElementById("bonusLabel");
+const nextPanel  = document.getElementById("nextPanel");
+const ROWS = 20, COLS = 10, SIZE = 30;
+const COLORS = {
+ I:"cyan", O:"yellow", T:"purple",
+ S:"lime",  Z:"red",    J:"royalblue", L:"orange"
+};
+const SHAPES = {
+ I:[[1,1,1,1]],
+ O:[[1,1],[1,1]],
+ T:[[0,1,0],[1,1,1]],
+ S:[[0,1,1],[1,1,0]],
+ Z:[[1,1,0],[0,1,1]],
+ J:[[1,0,0],[1,1,1]],
+ L:[[0,0,1],[1,1,1]]
+};
+const KEYS = Object.keys(SHAPES);
+// ===== 状態 =====
+let score = 0, lines = 0, gameOver = false;
+let gameStarted = false;
+const board = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+// レベル（1万点を超えると10000点ごとにスピードアップ）
+let level = 1;
+const BASE_INTERVAL = 600;
+const MIN_INTERVAL  = 150;
+const levelText   = document.getElementById("level");
+const startOverlay = document.getElementById("startOverlay");
+const startBtn      = document.getElementById("startBtn");
+const gameWrap       = document.getElementById("gameWrap");
+const levelUpText    = document.getElementById("levelUpText");
+// ボーナス
+let bonusMode = false;
+let bonusEndTime = 0;
+let bonusType = "";
+let lastBonusThreshold = 0;  // 次のボーナス発動スコア
+// クイズ
+let quizActive = false;
+let lastQuizThreshold = 0;   // 次のクイズ発動スコア
+let dropInterval;
+// NEXT
+let nextType = randomType();
+let current  = newPiece();
+// パーティクル
+let particles = [];
+// ===== クイズデータ =====
+const QUIZZES = [
+ { q:"テトリスを開発したのは誰？", choices:["アレクセイ・パジトノフ","宮本茂","坂口博信","中裕司"], ans:0 },
+ { q:"テトリスの名前の由来は「テトラ（4）」と何のスポーツ？", choices:["サッカー","バスケ","テニス","野球"], ans:2 },
+ { q:"テトリスで一度に4ライン消すことを何という？", choices:["パーフェクト","テトリス","スーパー","コンボ"], ans:1 },
+ { q:"テトリスで最初にリリースされたプラットフォームは？", choices:["ファミコン","ゲームボーイ","PC（ソビエト）","アーケード"], ans:2 },
+ { q:"テトリスのピースは全部で何種類？", choices:["5","6","7","8"], ans:2 },
+ { q:"日本でテトリスを大ヒットさせたハードは？", choices:["スーパーファミコン","PC-88","ゲームボーイ","メガドライブ"], ans:2 },
+ { q:"テトリスのI字ピースの色は一般的に何色？", choices:["赤","黄","緑","水色"], ans:3 },
+ { q:"テトリスを開発した国はどこ？", choices:["アメリカ","日本","ソビエト連邦","ドイツ"], ans:2 },
+];
+let usedQuizzes = [];
+// ===== ユーティリティ =====
+function randomType() {
+ return KEYS[Math.floor(Math.random() * KEYS.length)];
+}
+function newPiece(forceType) {
+ const type  = forceType || nextType;
+ nextType = bonusMode ? bonusType : randomType();
+ const shape = SHAPES[type];
+ return {
+   shape, type,
+   x: Math.floor(COLS/2) - Math.ceil(shape[0].length/2),
+   y: 0
+ };
+}
+function rotate(shape) {
+ return shape[0].map((_,i) => shape.map(row => row[i]).reverse());
+}
+function collide(piece) {
+ for (let y=0; y<piece.shape.length; y++)
+   for (let x=0; x<piece.shape[y].length; x++)
+     if (piece.shape[y][x]) {
+       const nx=piece.x+x, ny=piece.y+y;
+       if (nx<0||nx>=COLS||ny>=ROWS||(ny>=0&&board[ny][nx])) return true;
+     }
+ return false;
+}
+function merge() {
+ const color = COLORS[current.type];
+ for (let y=0; y<current.shape.length; y++)
+   for (let x=0; x<current.shape[y].length; x++)
+     if (current.shape[y][x])
+       board[current.y+y][current.x+x] = color;
+}
+// ===== スコア更新 =====
+function addScore(pts) {
+ const prevScore = score;
+ score += pts;
+ scoreText.textContent = score;
+ // ボーナス発動チェック (500点ごと)
+ const bonusCheck = Math.floor(score / 500);
+ const prevBonusCheck = Math.floor(prevScore / 500);
+ if (bonusCheck > prevBonusCheck && !bonusMode) {
+   startBonus();
+ }
+ // クイズ発動チェック (2000点ごと)
+ const quizCheck = Math.floor(score / 2000);
+ const prevQuizCheck = Math.floor(prevScore / 2000);
+ if (quizCheck > prevQuizCheck && !quizActive) {
+   setTimeout(startQuiz, 300);
+ }
+ // 1万点超えたらNEXTを非表示
+ if (score >= 10000) {
+   nextPanel.style.display = "none";
+ }
+ updateLevel();
+}
+// 現在のレベルに応じた落下速度(ms)
+function getDropInterval() {
+ return Math.max(BASE_INTERVAL - (level - 1) * 50, MIN_INTERVAL);
+}
+// 1万点以降、10000点ごとにレベルアップしてスピードアップ
+function updateLevel() {
+ const newLevel = score < 10000 ? 1 : 1 + Math.floor(score / 10000);
+ if (newLevel !== level) {
+   level = newLevel;
+   levelText.textContent = level;
+   if (!quizActive) startDropInterval();
+   showLevelUp();
+ }
+}
+function showLevelUp() {
+ levelUpText.style.display = "block";
+ levelUpText.style.animation = "none";
+ void levelUpText.offsetWidth; // アニメーションを再生させるためのリフロー
+ levelUpText.style.animation = "levelUpPop 1.4s ease-out forwards";
+ setTimeout(() => { levelUpText.style.display = "none"; }, 1400);
+}
+function clearLines() {
+ let cleared = 0;
+ for (let y=ROWS-1; y>=0; y--) {
+   if (board[y].every(cell => cell !== 0)) {
+     board.splice(y,1);
+     board.unshift(Array(COLS).fill(0));
+     cleared++; y++;
+   }
+ }
+ if (cleared > 0) {
+   const pts = [0,100,300,500,800];
+   addScore(pts[cleared] || cleared*200);
+   lines += cleared;
+   linesText.textContent = lines;
+   spawnParticles(cleared);
+ }
+}
+// ===== ボーナスタイム =====
+function startBonus() {
+ bonusMode = true;
+ bonusType = KEYS[Math.floor(Math.random() * KEYS.length)];
+ bonusEndTime = Date.now() + 60000; // 1分
+ nextType = bonusType;
+ document.body.classList.add("bonus");
+ bonusBar.style.display = "block";
+ bonusLabel.style.display = "block";
+ bonusFill.style.width = "100%";
+}
+function endBonus() {
+ bonusMode = false;
+ document.body.classList.remove("bonus");
+ bonusBar.style.display = "none";
+ bonusLabel.style.display = "none";
+ nextType = randomType();
+}
+// ===== クイズ =====
+function startQuiz() {
+ if (gameOver) return;
+ quizActive = true;
+ clearInterval(dropInterval);
+ // 未使用のクイズを選ぶ
+ if (usedQuizzes.length >= QUIZZES.length) usedQuizzes = [];
+ let available = QUIZZES.filter((_,i) => !usedQuizzes.includes(i));
+ const idx = QUIZZES.indexOf(available[Math.floor(Math.random()*available.length)]);
+ usedQuizzes.push(idx);
+ const quiz = QUIZZES[idx];
+ document.getElementById("quizQuestion").textContent = quiz.q;
+ document.getElementById("quizResult").textContent = "";
+ document.getElementById("quizClose").style.display = "none";
+ const choicesDiv = document.getElementById("quizChoices");
+ choicesDiv.innerHTML = "";
+ quiz.choices.forEach((c, i) => {
+   const btn = document.createElement("button");
+   btn.className = "quizBtn";
+   btn.textContent = c;
+   btn.onclick = () => answerQuiz(i, quiz.ans, choicesDiv);
+   choicesDiv.appendChild(btn);
+ });
+ document.getElementById("quizOverlay").classList.add("show");
+}
+function answerQuiz(selected, correct, choicesDiv) {
+ const btns = choicesDiv.querySelectorAll(".quizBtn");
+ btns.forEach(b => b.disabled = true);
+ btns[correct].classList.add("correct");
+ const resultDiv = document.getElementById("quizResult");
+ if (selected === correct) {
+   btns[selected].classList.add("correct");
+   resultDiv.textContent = "🎉 正解！ボーナス +500点！";
+   resultDiv.style.color = "lime";
+   addScore(500);
+ } else {
+   btns[selected].classList.add("wrong");
+   resultDiv.textContent = "❌ 不正解… 正解は「" + btns[correct].textContent + "」";
+   resultDiv.style.color = "#f88";
+ }
+ document.getElementById("quizClose").style.display = "block";
+}
+function closeQuiz() {
+ document.getElementById("quizOverlay").classList.remove("show");
+ quizActive = false;
+ startDropInterval();
+}
+// ===== パーティクル =====
+function spawnParticles(cleared) {
+ for (let i=0; i<cleared*15; i++) {
+   particles.push({
+     x: Math.random() * canvas.width,
+     y: Math.random() * canvas.height,
+     vx: (Math.random()-0.5)*4,
+     vy: (Math.random()-0.5)*4,
+     life: 1.0,
+     color: ["gold","lime","cyan","orange","magenta"][Math.floor(Math.random()*5)],
+     size: Math.random()*6+2
+   });
+ }
+}
+function updateParticles() {
+ particles = particles.filter(p => p.life > 0);
+ particles.forEach(p => {
+   p.x += p.vx; p.y += p.vy;
+   p.life -= 0.03;
+ });
+}
+function drawParticles() {
+ particles.forEach(p => {
+   ctx.globalAlpha = p.life;
+   ctx.fillStyle = p.color;
+   ctx.beginPath();
+   ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+   ctx.fill();
+ });
+ ctx.globalAlpha = 1;
+}
+// ===== グリッド線 =====
+function drawGrid() {
+ ctx.save();
+ ctx.strokeStyle = "rgba(255,255,255,0.08)";
+ ctx.lineWidth = 1;
+ for (let x=1; x<COLS; x++) {
+   ctx.beginPath();
+   ctx.moveTo(x*SIZE + 0.5, 0);
+   ctx.lineTo(x*SIZE + 0.5, canvas.height);
+   ctx.stroke();
+ }
+ for (let y=1; y<ROWS; y++) {
+   ctx.beginPath();
+   ctx.moveTo(0, y*SIZE + 0.5);
+   ctx.lineTo(canvas.width, y*SIZE + 0.5);
+   ctx.stroke();
+ }
+ ctx.restore();
+}
+// ===== 描画 =====
+function drawBlock(context, x, y, color, size) {
+ context.fillStyle = color;
+ context.fillRect(x*size, y*size, size, size);
+ context.strokeStyle = "#111";
+ context.strokeRect(x*size, y*size, size, size);
+}
+// ボーナス中の背景エフェクト
+let rainbowOffset = 0;
+function drawBonusEffect() {
+ if (!bonusMode) return;
+ rainbowOffset += 2;
+ // 虹色ボーダーアニメ
+ const grad = ctx.createLinearGradient(0,0,canvas.width,0);
+ const hue = rainbowOffset % 360;
+ grad.addColorStop(0, `hsl(${hue},100%,50%)`);
+ grad.addColorStop(0.5, `hsl(${(hue+120)%360},100%,50%)`);
+ grad.addColorStop(1, `hsl(${(hue+240)%360},100%,50%)`);
+ ctx.strokeStyle = grad;
+ ctx.lineWidth = 4;
+ ctx.strokeRect(2, 2, canvas.width-4, canvas.height-4);
+ ctx.lineWidth = 1;
+ // ボーナスタイプ表示
+ ctx.fillStyle = `hsla(${hue},100%,70%,0.25)`;
+ ctx.font = "bold 48px sans-serif";
+ ctx.textAlign = "center";
+ ctx.fillText(bonusType + "-BONUS", canvas.width/2, canvas.height/2);
+}
+function drawNext() {
+ if (score >= 10000) return;
+ nctx.clearRect(0,0,nextCanvas.width,nextCanvas.height);
+ const shape = SHAPES[nextType];
+ const ns = 16;
+ const ox = Math.floor((nextCanvas.width - shape[0].length*ns)/2);
+ const oy = Math.floor((nextCanvas.height - shape.length*ns)/2);
+ shape.forEach((row,y) => row.forEach((v,x) => {
+   if (v) {
+     nctx.fillStyle = COLORS[nextType];
+     nctx.fillRect(ox+x*ns, oy+y*ns, ns, ns);
+     nctx.strokeStyle = "#111";
+     nctx.strokeRect(ox+x*ns, oy+y*ns, ns, ns);
+   }
+ }));
+}
+function draw() {
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ drawGrid();
+ drawBonusEffect();
+ // ボード
+ for (let y=0; y<ROWS; y++)
+   for (let x=0; x<COLS; x++)
+     if (board[y][x]) drawBlock(ctx, x, y, board[y][x], SIZE);
+ // 現在のピース
+ const color = bonusMode
+   ? `hsl(${rainbowOffset%360},100%,60%)`
+   : COLORS[current.type];
+ for (let y=0; y<current.shape.length; y++)
+   for (let x=0; x<current.shape[y].length; x++)
+     if (current.shape[y][x])
+       drawBlock(ctx, current.x+x, current.y+y, color, SIZE);
+ drawParticles();
+ updateParticles();
+ drawNext();
+ // ゲームオーバー
+ if (gameOver) {
+   ctx.fillStyle = "rgba(0,0,0,0.65)";
+   ctx.fillRect(0, canvas.height/2-40, canvas.width, 80);
+   ctx.fillStyle = "white";
+   ctx.font = "bold 28px sans-serif";
+   ctx.textAlign = "center";
+   ctx.fillText("GAME OVER", canvas.width/2, canvas.height/2-8);
+   ctx.font = "16px sans-serif";
+   ctx.fillText("Score: " + score, canvas.width/2, canvas.height/2+22);
+ }
+}
+// ===== ゲームループ =====
+function drop() {
+ if (gameOver || quizActive) return;
+ current.y++;
+ if (collide(current)) {
+   current.y--;
+   merge();
+   clearLines();
+   current = newPiece();
+   if (collide(current)) { gameOver = true; }
+ }
+ draw();
+}
+function hardDrop() {
+ if (gameOver || quizActive) return;
+ while (!collide(current)) current.y++;
+ current.y--;
+ drop();
+}
+function startDropInterval() {
+ clearInterval(dropInterval);
+ dropInterval = setInterval(drop, getDropInterval());
+}
+// ボーナスタイマー更新
+setInterval(() => {
+ if (!bonusMode) return;
+ const remaining = bonusEndTime - Date.now();
+ if (remaining <= 0) { endBonus(); return; }
+ bonusFill.style.width = (remaining/60000*100) + "%";
+}, 100);
+// ===== 操作 =====
+function moveLeft() {
+ if (gameOver||quizActive) return;
+ current.x--; if(collide(current)) current.x++; draw();
+}
+function moveRight() {
+ if (gameOver||quizActive) return;
+ current.x++; if(collide(current)) current.x--; draw();
+}
+function moveDown() { drop(); }
+function rotatePiece() {
+ if (gameOver||quizActive) return;
+ const oldShape=current.shape, oldX=current.x;
+ current.shape = rotate(current.shape);
+ let kick=0;
+ while(collide(current)&&kick<current.shape[0].length){
+   current.x=oldX+(kick%2===0?1:-1)*Math.ceil(kick/2); kick++;
+ }
+ if(collide(current)){ current.shape=oldShape; current.x=oldX; }
+ draw();
+}
+document.addEventListener("keydown", e => {
+ if (!gameStarted) return;
+ if (e.key==="ArrowLeft")  moveLeft();
+ if (e.key==="ArrowRight") moveRight();
+ if (e.key==="ArrowDown")  moveDown();
+ if (e.key==="ArrowUp")    rotatePiece();
+ if (e.key===" ") { e.preventDefault(); hardDrop(); }
+});
+document.getElementById("leftBtn").addEventListener("click", moveLeft);
+document.getElementById("rightBtn").addEventListener("click", moveRight);
+document.getElementById("downBtn").addEventListener("click", moveDown);
+document.getElementById("rotateBtn").addEventListener("click", rotatePiece);
+document.getElementById("dropBtn").addEventListener("click", hardDrop);
+// スワイプ
+let touchStartX=0, touchStartY=0, touchMoved=false;
+const SWIPE_THRESHOLD=30;
+canvas.addEventListener("touchstart", e=>{
+ const t=e.touches[0]; touchStartX=t.clientX; touchStartY=t.clientY; touchMoved=false;
+},{passive:true});
+canvas.addEventListener("touchmove", e=>{
+ e.preventDefault();
+ const t=e.touches[0];
+ const dx=t.clientX-touchStartX, dy=t.clientY-touchStartY;
+ if(Math.abs(dx)>SWIPE_THRESHOLD){
+   if(dx>0) moveRight(); else moveLeft();
+   touchStartX=t.clientX; touchStartY=t.clientY; touchMoved=true;
+ } else if(dy>SWIPE_THRESHOLD){
+   moveDown(); touchStartY=t.clientY; touchMoved=true;
+ }
+},{passive:false});
+canvas.addEventListener("touchend", e=>{
+ if(!touchMoved) rotatePiece();
+},{passive:true});
+// ===== 開始 =====
+draw(); // スタート画面の裏で初期状態を描画しておく
+startBtn.addEventListener("click", () => {
+ gameStarted = true;
+ startOverlay.classList.add("hide");
+ gameWrap.classList.add("show");
+ startDropInterval();
+ draw();
+});
+</script>
+</body>
+</html>
